@@ -27,11 +27,15 @@ export function resolveSnapshotBaseUrl(snapshotUrl = SNAPSHOT_URL) {
 
 /**
  * Builds the URL for a historical snapshot by market date (YYYY-MM-DD).
+ * Rejects malformed date strings to prevent path manipulation.
  * @param {string} marketDate
  * @returns {string}
  */
 export function buildHistoricalSnapshotUrl(marketDate) {
-  return `${resolveSnapshotBaseUrl()}/snapshots/${encodeURIComponent(marketDate)}.json`;
+  if (typeof marketDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(marketDate)) {
+    throw new Error('Data de snapshot inválida. Utilize o formato YYYY-MM-DD.');
+  }
+  return `${resolveSnapshotBaseUrl()}/snapshots/${marketDate}.json`;
 }
 
 /**

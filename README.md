@@ -26,5 +26,5 @@ npm run build   # Build de produção
 1. Conecte este repositório no **Cloudflare Pages**, **Vercel** ou **Netlify**.
 2. Build command: `npm run build` | Output directory: `build`.
 3. Opcionalmente defina `REACT_APP_DATA_URL` (padrão já aponta para o R2).
-4. Atualize a política de CORS do bucket `trademind-data` no Cloudflare R2 com o domínio final de produção (sem `/` no final).
+4. Atualize a política de CORS do bucket no Cloudflare R2 com o domínio final de produção (sem `/` no final).
 5. Os headers de segurança (CSP com `connect-src` liberado para o R2, HSTS, `X-Frame-Options`, `nosniff`) já estão configurados em `public/_headers`.
