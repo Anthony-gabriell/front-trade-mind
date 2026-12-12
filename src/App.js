@@ -668,10 +668,10 @@ export default function App() {
               <img
                 src={logoAtech}
                 alt="By Thony Logo"
-                className="h-3 w-auto brightness-[2.5] contrast-125"
+                className="h-5 w-auto brightness-[2.5] contrast-125"
               />
               <span className="text-[10px] font-medium italic leading-none tracking-[0.4em] text-white opacity-90">
-                By Thony
+                Code Thony
               </span>
             </div>
           </div>

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#121212" stroke="#26382B" stroke-width="2" />
+
+  
+  <g fill="none" stroke="#76A884" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    
+    <path d="M21 52 C26.5 51, 29.5 47.5, 29.5 42 L29.5 22 L32.5 19 L32.5 13" />
+    
+    <path d="M29.5 22 L26 18.5 L26 14" />
+    <path d="M29.5 27 L20.5 18.5" />
+    <path d="M29.5 32 L22 24.5 L16.5 24.5" />
+    <path d="M29.5 36.5 L24 31.5 L18 31.5" />
+    <path d="M29.5 41 L26 37.5 L22 37.5" />
+
+    
+    <path d="M43 52 C37.5 51, 34.5 47.5, 34.5 42 L34.5 25.5" />
+    
+    <path d="M34.5 29 L39 24.5 L39 14.5" />
+    <path d="M39 24.5 L44.5 19" />
+    <path d="M34.5 33.5 L41 26.5 L47.5 26.5" />
+    <path d="M34.5 38.5 L40 33.5 L46 33.5" />
+    <path d="M34.5 40.5 L42 40.5" />
+  </g>
+
+  
+  <g fill="#76A884">
+    
+    <circle cx="32.5" cy="12" r="2.4" />
+    <circle cx="26" cy="13.5" r="2.4" />
+    <circle cx="20" cy="18" r="2.4" />
+    <circle cx="16" cy="24.5" r="2.4" />
+    <circle cx="17.5" cy="31.5" r="2.4" />
+    <circle cx="21.5" cy="37.5" r="2.4" />
+
+    
+    <circle cx="34.5" cy="25" r="2.3" />
+    <circle cx="39" cy="14" r="2.4" />
+    <circle cx="45" cy="18.5" r="2.4" />
+    <circle cx="48" cy="26.5" r="2.4" />
+    <circle cx="46.5" cy="33.5" r="2.4" />
+    <circle cx="42.5" cy="40.5" r="2.4" />
+  </g>
+</svg>
