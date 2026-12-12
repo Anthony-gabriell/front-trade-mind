@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import logoAtech from './assets/logo2.png';
 import {
-  RefreshCw, Clock, Activity, X, Bitcoin, BarChart2, CheckCircle, AlertTriangle, Calendar, Layers,
+  RefreshCw, Clock, Activity, X, Bitcoin, BarChart2, CheckCircle, AlertTriangle,
 } from 'lucide-react';
 
 import PriceChart from './components/PriceChart';
@@ -10,7 +10,7 @@ import {
   formatCurrency,
   formatDateTimeBR,
   formatMarketDateBR,
-  formatDuration,
+  sanitizeAnalysisText,
 } from './utils/formatters';
 import './App.css';
 
@@ -140,78 +140,6 @@ function RadialScore({ score, size = 60 }) {
   );
 }
 
-// ── SnapshotMetaBar ───────────────────────────────────────────────────────────
-
-function SnapshotMetaBar({ snapshot, counts }) {
-  if (!snapshot) return null;
-
-  const marketDateLabel = formatMarketDateBR(snapshot.marketDate);
-  const generatedAtLabel = formatDateTimeBR(snapshot.generatedAt);
-  const durationLabel = formatDuration(snapshot.stats?.durationMs);
-  const totalAssets = snapshot.stats?.totalAssets ?? counts.all;
-  const cryptoCount = snapshot.stats?.cryptoCount ?? counts.crypto;
-  const b3Count = snapshot.stats?.b3Count ?? counts.b3;
-  const failedSymbols = snapshot.stats?.failedSymbols ?? [];
-
-  return (
-    <section
-      aria-label="Resumo da varredura diária"
-      className="glass-card flex flex-wrap items-center justify-between gap-4 rounded-xl px-4 py-3"
-    >
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-slate-300">
-        {marketDateLabel && (
-          <div className="flex items-center gap-1.5">
-            <Calendar className="h-3.5 w-3.5 text-green-400" />
-            <span className="text-slate-500">Pregão:</span>
-            <span className="tabular-nums font-semibold text-white">{marketDateLabel}</span>
-          </div>
-        )}
-        {generatedAtLabel && (
-          <div className="flex items-center gap-1.5">
-            <Clock className="h-3.5 w-3.5 text-green-400" />
-            <span className="text-slate-500">Atualizado em:</span>
-            <span className="tabular-nums font-semibold text-white">{generatedAtLabel} BRT</span>
-          </div>
-        )}
-        {durationLabel && (
-          <span className="hidden text-[10px] text-slate-500 md:inline">
-            Varredura em {durationLabel}
-          </span>
-        )}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 text-[11px]">
-        <span className="flex items-center gap-1.5 rounded-lg bg-white/5 px-2.5 py-1 text-slate-200">
-          <Layers className="h-3 w-3 text-slate-400" />
-          <strong className="tabular-nums text-white">{totalAssets}</strong> ativos
-        </span>
-        <span
-          className="flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium"
-          style={{ background: 'rgba(99,102,241,0.14)', color: '#a5b4fc' }}
-        >
-          <Bitcoin className="h-3 w-3" />
-          <span className="tabular-nums">{cryptoCount}</span> CRYPTO
-        </span>
-        <span
-          className="flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium"
-          style={{ background: 'rgba(74,120,86,0.16)', color: '#86efac' }}
-        >
-          <BarChart2 className="h-3 w-3" />
-          <span className="tabular-nums">{b3Count}</span> B3
-        </span>
-        {failedSymbols.length > 0 && (
-          <span
-            title={`Ativos sem cotação nesta varredura: ${failedSymbols.join(', ')}`}
-            className="rounded-lg bg-yellow-500/10 px-2 py-1 text-[10px] text-yellow-300/80"
-          >
-            {failedSymbols.length} sem dados
-          </span>
-        )}
-      </div>
-    </section>
-  );
-}
-
 // ── OpportunityCard ───────────────────────────────────────────────────────────
 
 function OpportunityCard({ asset, generatedAt, onClick, featured = false }) {
@@ -276,7 +204,7 @@ function OpportunityCard({ asset, generatedAt, onClick, featured = false }) {
 
           {asset.summary && (
             <p className={`mt-2 text-[11px] leading-relaxed text-slate-400 ${featured ? '' : 'line-clamp-2'}`}>
-              {asset.summary}
+              {sanitizeAnalysisText(asset.summary)}
             </p>
           )}
         </div>
@@ -451,13 +379,13 @@ function AnalysisModal({ asset, onClose }) {
                 {asset.signals.map((signal, i) => (
                   <div key={i} className="flex items-start gap-2">
                     <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-yellow-400" />
-                    <p className="text-xs text-yellow-300/80">{signal}</p>
+                    <p className="text-xs text-yellow-300/80">{sanitizeAnalysisText(signal)}</p>
                   </div>
                 ))}
               </div>
             )}
 
-            <p className="mb-3 text-xs leading-relaxed text-slate-300">{asset.summary}</p>
+            <p className="mb-3 text-xs leading-relaxed text-slate-300">{sanitizeAnalysisText(asset.summary)}</p>
 
             {asset.actionPlan && (
               <div className="rounded-lg border border-white/5 bg-black/20 p-3">
@@ -471,7 +399,7 @@ function AnalysisModal({ asset, onClose }) {
                   className="text-xs font-medium leading-relaxed"
                   style={{ color: actionColor(asset.actionPlan) }}
                 >
-                  {asset.actionPlan}
+                  {sanitizeAnalysisText(asset.actionPlan)}
                 </p>
               </div>
             )}
@@ -482,16 +410,190 @@ function AnalysisModal({ asset, onClose }) {
   );
 }
 
+// ── OpportunitiesModal ────────────────────────────────────────────────────────
+
+function CompactOpportunityCard({ asset, rank, onSelect }) {
+  const crypto = isCryptoAsset(asset);
+  const color  = scoreColor(asset.opportunityScore);
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(asset)}
+      className="glass-card w-full rounded-xl p-3.5 text-left transition-all hover:scale-[1.01] hover:border-white/20 hover:shadow-lg focus:outline-none focus:ring-1 focus:ring-green-500/60"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="mb-1 flex items-center gap-2">
+            <span className="tabular-nums text-[10px] font-bold text-slate-500">
+              #{rank}
+            </span>
+            <span className="truncate text-sm font-bold text-white">
+              {getDisplaySymbol(asset)}
+            </span>
+            <span
+              className="shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide"
+              style={crypto
+                ? { background: 'rgba(99,102,241,0.15)', color: '#a5b4fc' }
+                : { background: 'rgba(74,120,86,0.15)',  color: '#86efac' }}
+            >
+              {crypto ? 'CRYPTO' : 'B3'}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px]">
+            <span className="font-semibold" style={{ color }}>
+              {scoreLabel(asset.opportunityScore)}
+            </span>
+            {asset.currentPrice != null && (
+              <span className="tabular-nums text-slate-300">
+                {formatCurrency(asset.currentPrice, asset.currency)}
+              </span>
+            )}
+            <span className="tabular-nums text-[10px]" style={{ color: rsiColor(asset.rsi) }}>
+              RSI {Number(asset.rsi).toFixed(1)}
+            </span>
+          </div>
+
+          {asset.summary && (
+            <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-slate-400">
+              {sanitizeAnalysisText(asset.summary)}
+            </p>
+          )}
+        </div>
+
+        <RadialScore score={asset.opportunityScore} size={46} />
+      </div>
+    </button>
+  );
+}
+
+function OpportunitiesModal({ top5B3, top5Crypto, loading, onSelectAsset, onClose }) {
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center">
+      <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={onClose} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Top 10 Oportunidades do Dia"
+        className="glass-card relative w-full max-w-4xl overflow-hidden rounded-2xl"
+        style={{ maxHeight: '88vh', overflowY: 'auto' }}
+      >
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/5 bg-[#1c1c1c]/95 px-5 py-4 backdrop-blur-md">
+          <div className="flex items-center gap-2.5">
+            <Activity className="h-4 w-4 text-green-400" />
+            <div>
+              <h3 className="text-base font-bold text-white">Top 10 Oportunidades</h3>
+              <p className="text-[11px] text-slate-400">
+                5 melhores Ações B3 e 5 melhores Criptomoedas pelo maior score. Clique para ver o diagnóstico completo.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            aria-label="Fechar oportunidades"
+            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="p-5">
+          {loading && top5B3.length === 0 && top5Crypto.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 text-center" role="status">
+              <div
+                className="mb-3 h-7 w-7 animate-spin rounded-full border-2 border-t-transparent"
+                style={{ borderColor: '#4A7856', borderTopColor: 'transparent' }}
+              />
+              <p className="text-xs text-slate-500">Carregando oportunidades...</p>
+            </div>
+          ) : (
+            <div className="grid gap-6 md:grid-cols-2">
+              <section aria-label="Top 5 Ações B3">
+                <div className="mb-3 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <BarChart2 className="h-4 w-4 text-green-400" />
+                    <h4 className="text-xs font-bold uppercase tracking-widest text-green-300">
+                      Top 5 Ações B3
+                    </h4>
+                  </div>
+                  <span className="text-[10px] tabular-nums text-slate-500">
+                    {top5B3.length} ativos
+                  </span>
+                </div>
+                {top5B3.length === 0 ? (
+                  <p className="rounded-xl border border-white/5 bg-white/[0.02] p-4 text-center text-xs text-slate-500">
+                    Nenhuma ação B3 disponível no momento.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {top5B3.map((asset, index) => (
+                      <CompactOpportunityCard
+                        key={asset.symbol}
+                        asset={asset}
+                        rank={index + 1}
+                        onSelect={onSelectAsset}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <section aria-label="Top 5 Cripto">
+                <div className="mb-3 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Bitcoin className="h-4 w-4 text-indigo-400" />
+                    <h4 className="text-xs font-bold uppercase tracking-widest text-indigo-300">
+                      Top 5 Cripto
+                    </h4>
+                  </div>
+                  <span className="text-[10px] tabular-nums text-slate-500">
+                    {top5Crypto.length} ativos
+                  </span>
+                </div>
+                {top5Crypto.length === 0 ? (
+                  <p className="rounded-xl border border-white/5 bg-white/[0.02] p-4 text-center text-xs text-slate-500">
+                    Nenhuma criptomoeda disponível no momento.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {top5Crypto.map((asset, index) => (
+                      <CompactOpportunityCard
+                        key={asset.symbol}
+                        asset={asset}
+                        rank={index + 1}
+                        onSelect={onSelectAsset}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── App ───────────────────────────────────────────────────────────────────────
 
 export default function App() {
-  const [snapshot, setSnapshot]       = useState(/** @type {DailyMarketSnapshot | null} */ (null));
-  const [filter, setFilter]           = useState(/** @type {'ALL' | MarketType} */ ('ALL'));
-  const [selectedAsset, setSelected]  = useState(/** @type {AssetAnalysis | null} */ (null));
-  const [loading, setLoading]         = useState(true);
-  const [error, setError]             = useState(/** @type {string | null} */ (null));
-  const opportunitiesRef              = useRef(null);
-  const abortControllerRef            = useRef(null);
+  const [snapshot, setSnapshot]                   = useState(/** @type {DailyMarketSnapshot | null} */ (null));
+  const [filter, setFilter]                       = useState(/** @type {'ALL' | MarketType} */ ('ALL'));
+  const [selectedAsset, setSelected]              = useState(/** @type {AssetAnalysis | null} */ (null));
+  const [showOpportunities, setShowOpportunities] = useState(false);
+  const [loading, setLoading]                     = useState(true);
+  const [error, setError]                         = useState(/** @type {string | null} */ (null));
+  const abortControllerRef                        = useRef(null);
 
   const loadSnapshot = useCallback(async () => {
     abortControllerRef.current?.abort();
@@ -531,10 +633,17 @@ export default function App() {
   const b3Assets      = assets.filter(a => !isCryptoAsset(a));
   const filtered      = filter === 'CRYPTO' ? cryptoAssets : filter === 'B3' ? b3Assets : assets;
   const top3          = assets.slice(0, 3);
+  const top5B3        = [...b3Assets]
+    .sort((a, b) => (Number(b.opportunityScore) || 0) - (Number(a.opportunityScore) || 0))
+    .slice(0, 5);
+  const top5Crypto    = [...cryptoAssets]
+    .sort((a, b) => (Number(b.opportunityScore) || 0) - (Number(a.opportunityScore) || 0))
+    .slice(0, 5);
   const counts        = { all: assets.length, crypto: cryptoAssets.length, b3: b3Assets.length };
 
-  const scrollToOpportunities = () => {
-    opportunitiesRef.current?.scrollIntoView({ behavior: 'smooth' });
+  const handleSelectFromOpportunities = (asset) => {
+    setShowOpportunities(false);
+    setSelected(asset);
   };
 
   return (
@@ -558,11 +667,11 @@ export default function App() {
             <div className="flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.07] px-3.5 py-1.5 shadow-[0_0_15px_rgba(255,255,255,0.05)] backdrop-blur-md">
               <img
                 src={logoAtech}
-                alt="Atech Logo"
+                alt="By Thony Logo"
                 className="h-3 w-auto brightness-[2.5] contrast-125"
               />
-              <span className="text-[10px] font-medium uppercase italic leading-none tracking-[0.4em] text-white opacity-90">
-                Atech
+              <span className="text-[10px] font-medium italic leading-none tracking-[0.4em] text-white opacity-90">
+                By Thony
               </span>
             </div>
           </div>
@@ -601,7 +710,7 @@ export default function App() {
 
             <div className="mt-12 flex flex-wrap justify-center gap-4">
               <button
-                onClick={scrollToOpportunities}
+                onClick={() => setShowOpportunities(true)}
                 className="rounded-sm bg-green-600 px-10 py-3.5 text-[10px] font-black uppercase tracking-[0.2em] text-white shadow-2xl shadow-green-900/40 transition-all hover:bg-green-500"
               >
                 Ver Oportunidades
@@ -619,7 +728,7 @@ export default function App() {
         </div>
       </section>
 
-      <main ref={opportunitiesRef} className="mx-auto max-w-7xl space-y-8 px-5 py-8">
+      <main className="mx-auto max-w-7xl space-y-8 px-5 py-8">
         {loading && assets.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-24 text-center" role="status">
             <div
@@ -659,8 +768,6 @@ export default function App() {
                 </button>
               </div>
             )}
-
-            <SnapshotMetaBar snapshot={snapshot} counts={counts} />
 
             {top3.length > 0 && (
               <section>
@@ -733,6 +840,16 @@ export default function App() {
           </>
         )}
       </main>
+
+      {showOpportunities && (
+        <OpportunitiesModal
+          top5B3={top5B3}
+          top5Crypto={top5Crypto}
+          loading={loading}
+          onSelectAsset={handleSelectFromOpportunities}
+          onClose={() => setShowOpportunities(false)}
+        />
+      )}
 
       {selectedAsset && (
         <AnalysisModal asset={selectedAsset} onClose={() => setSelected(null)} />

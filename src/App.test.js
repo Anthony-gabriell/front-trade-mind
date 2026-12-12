@@ -1,10 +1,11 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import App from './App';
 import { fetchDailySnapshot } from './services/api';
 import {
   formatCurrency,
   formatMarketDateBR,
   formatDateTimeBR,
+  sanitizeAnalysisText,
 } from './utils/formatters';
 
 jest.mock('./services/api', () => ({
@@ -39,8 +40,8 @@ const MOCK_SNAPSHOT = {
       volatilityLevel: 'NORMAL',
       riskRewardRatio: 3.1,
       signals: ['Breakout Confirmed: High institutional interest'],
-      summary: 'Oportunidade de alto valor detectada.',
-      actionPlan: 'ENTER: R/R de 3.10:1 justifica exposição.',
+      summary: 'Oportunidade de alto valor — tendência confirmada.',
+      actionPlan: 'ENTER: R/R de 3.10:1 — justifica exposição.',
       annotations: [
         { type: 'RESISTANCE', priceLevel: 37.5, label: 'Resistência R$ 37.50', color: '#FF4444' },
         { type: 'SUPPORT', priceLevel: 34.9, label: 'Suporte R$ 34.90', color: '#00C851' },
@@ -101,7 +102,7 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-test('renders snapshot metadata, formatted currencies, and opens diagnostic modal', async () => {
+test('renders brand, discreet top timestamp without metadata bar, sanitizes em-dashes, and opens diagnostic modal', async () => {
   fetchDailySnapshot.mockResolvedValueOnce(MOCK_SNAPSHOT);
 
   render(<App />);
@@ -113,10 +114,18 @@ test('renders snapshot metadata, formatted currencies, and opens diagnostic moda
   const petrCards = await screen.findAllByText('PETR4');
   expect(petrCards.length).toBeGreaterThan(0);
 
-  // Scan summary metadata (marketDate, stats)
-  expect(screen.getByText('10/12/2026')).toBeInTheDocument();
-  expect(screen.getByText(/1 sem dados/)).toBeInTheDocument();
-  expect(screen.getByLabelText('Resumo da varredura diária')).toBeInTheDocument();
+  // Brand updated to By Thony
+  expect(screen.getByText('By Thony')).toBeInTheDocument();
+  expect(screen.queryByText(/^Atech$/i)).not.toBeInTheDocument();
+
+  // SnapshotMetaBar removed; discreet header date/time preserved
+  expect(screen.queryByLabelText('Resumo da varredura diária')).not.toBeInTheDocument();
+  expect(screen.queryByText(/sem dados/i)).not.toBeInTheDocument();
+  expect(screen.getByText(/Relatório Diário · 10\/12\/2026/)).toBeInTheDocument();
+
+  // Em-dashes sanitized in card summary
+  expect(screen.getAllByText('Oportunidade de alto valor, tendência confirmada.').length).toBeGreaterThan(0);
+  expect(screen.queryByText(/Oportunidade de alto valor —/)).not.toBeInTheDocument();
 
   // Currency formatting for BRL and USD (including sub-cent crypto)
   expect(screen.getAllByText(/R\$\s*35,00/).length).toBeGreaterThan(0);
@@ -126,11 +135,63 @@ test('renders snapshot metadata, formatted currencies, and opens diagnostic moda
   // Open B3 diagnostic modal
   fireEvent.click(petrCards[0]);
 
-  expect(screen.getByRole('dialog')).toBeInTheDocument();
-  expect(screen.getByText('Diagnóstico Diário')).toBeInTheDocument();
-  expect(screen.getByText('Breakout Confirmed: High institutional interest')).toBeInTheDocument();
-  expect(screen.getByText(/ENTER: R\/R de 3\.10:1/)).toBeInTheDocument();
-  expect(screen.getByText(/Resistência R\$ 37\.50/)).toBeInTheDocument();
+  const dialog = screen.getByRole('dialog');
+  expect(dialog).toBeInTheDocument();
+  expect(within(dialog).getByText('Diagnóstico Diário')).toBeInTheDocument();
+  expect(within(dialog).getByText('Breakout Confirmed: High institutional interest')).toBeInTheDocument();
+  expect(within(dialog).getByText('Oportunidade de alto valor, tendência confirmada.')).toBeInTheDocument();
+  expect(within(dialog).getByText('ENTER: R/R de 3.10:1, justifica exposição.')).toBeInTheDocument();
+  expect(within(dialog).getByText(/Resistência R\$ 37\.50/)).toBeInTheDocument();
+});
+
+test('Ver Oportunidades opens modal with Top 5 B3 and Top 5 Crypto sorted by score and opens AnalysisModal on click', async () => {
+  const richSnapshot = {
+    ...MOCK_SNAPSHOT,
+    assets: [
+      ...Array.from({ length: 6 }, (_, i) => ({
+        ...MOCK_SNAPSHOT.assets[0],
+        symbol: `B3A${i + 1}`,
+        displaySymbol: `B3A${i + 1}`,
+        opportunityScore: 5 + i * 0.8,
+      })),
+      ...Array.from({ length: 6 }, (_, i) => ({
+        ...MOCK_SNAPSHOT.assets[1],
+        symbol: `CR${i + 1}USDT`,
+        displaySymbol: `CR${i + 1}`,
+        opportunityScore: 4 + i * 0.9,
+      })),
+    ],
+  };
+
+  fetchDailySnapshot.mockResolvedValueOnce(richSnapshot);
+  render(<App />);
+
+  await screen.findAllByText('B3A6');
+
+  fireEvent.click(screen.getByRole('button', { name: /Ver Oportunidades/i }));
+
+  const oppDialog = screen.getByRole('dialog', { name: /Top 10 Oportunidades do Dia/i });
+  expect(oppDialog).toBeInTheDocument();
+
+  const b3Section = within(oppDialog).getByRole('region', { name: /Top 5 Ações B3/i });
+  const cryptoSection = within(oppDialog).getByRole('region', { name: /Top 5 Cripto/i });
+
+  // Top 5 B3: B3A6..B3A2 included, lowest B3A1 excluded
+  expect(within(b3Section).getAllByRole('button')).toHaveLength(5);
+  expect(within(b3Section).getByText('B3A6')).toBeInTheDocument();
+  expect(within(b3Section).queryByText('B3A1')).not.toBeInTheDocument();
+
+  // Top 5 Crypto: CR6..CR2 included, lowest CR1 excluded
+  expect(within(cryptoSection).getAllByRole('button')).toHaveLength(5);
+  expect(within(cryptoSection).getByText('CR6')).toBeInTheDocument();
+  expect(within(cryptoSection).queryByText('CR1')).not.toBeInTheDocument();
+
+  // Clicking an asset opens its AnalysisModal
+  fireEvent.click(within(cryptoSection).getByText('CR6'));
+
+  const analysisDialog = screen.getByRole('dialog', { name: /Diagnóstico de CR6/i });
+  expect(analysisDialog).toBeInTheDocument();
+  expect(within(analysisDialog).getByText('Diagnóstico Diário')).toBeInTheDocument();
 });
 
 test('filters assets between Todos, CRYPTO, and B3 tabs', async () => {
@@ -171,10 +232,14 @@ test('handles network error state and retries successfully on reload click', asy
   expect(fetchDailySnapshot).toHaveBeenCalledTimes(2);
 });
 
-test('formatters handle BRL, USD, micro-prices, and dates accurately', () => {
+test('formatters handle BRL, USD, micro-prices, dates, and em-dash sanitization accurately', () => {
   expect(formatCurrency(35.0, 'BRL')).toMatch(/R\$\s*35,00/);
   expect(formatCurrency(94200, 'USD')).toBe('$94,200.00');
   expect(formatCurrency(0.00394115, 'USD')).toBe('$0.003941');
   expect(formatMarketDateBR('2026-12-10')).toBe('10/12/2026');
   expect(formatDateTimeBR('2026-12-11T02:43:58Z')).toContain('10/12/2026');
+  expect(sanitizeAnalysisText('Setup forte — entrada válida')).toBe('Setup forte, entrada válida');
+  expect(sanitizeAnalysisText('RSI 28.5—sobrevendido')).toBe('RSI 28.5, sobrevendido');
+  expect(sanitizeAnalysisText('ENTER: — R/R 3:1')).toBe('ENTER: R/R 3:1');
+  expect(sanitizeAnalysisText('')).toBe('');
 });

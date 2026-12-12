@@ -113,37 +113,6 @@ function CustomTooltip({ active, payload, label, currency }) {
   );
 }
 
-function LevelLabel({ viewBox, label, color }) {
-  if (!viewBox) return null;
-  const { x, y, width } = viewBox;
-  const boxWidth = Math.min(148, Math.max(76, label.length * 5.8));
-  return (
-    <g>
-      <rect
-        x={x + width - boxWidth - 2}
-        y={y - 10}
-        width={boxWidth}
-        height={16}
-        rx={3}
-        fill={`${color}22`}
-        stroke={`${color}55`}
-        strokeWidth={1}
-      />
-      <text
-        x={x + width - 6}
-        y={y + 2}
-        textAnchor="end"
-        fill={color}
-        fontSize={9}
-        fontWeight={600}
-        fontFamily="monospace"
-      >
-        {label}
-      </text>
-    </g>
-  );
-}
-
 function EmptyChart({ symbol }) {
   return (
     <div className="flex h-full items-center justify-center">
@@ -252,13 +221,6 @@ export default function PriceChart({
                   stroke={lvl.color}
                   strokeWidth={1}
                   strokeDasharray={lvl.type === 'BREAKOUT' ? '6 3' : '4 3'}
-                  label={(props) => (
-                    <LevelLabel
-                      viewBox={props.viewBox}
-                      label={lvl.label}
-                      color={lvl.color}
-                    />
-                  )}
                 />
               ))}
               <Line

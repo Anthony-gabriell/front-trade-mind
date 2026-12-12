@@ -114,3 +114,21 @@ export function formatDuration(durationMs) {
     maximumFractionDigits: 1,
   })}s`;
 }
+
+/**
+ * Replaces em-dashes ("—") in analysis copy (summary, actionPlan, signals)
+ * with natural punctuation (", "), preventing visual dashes in cards and modals.
+ *
+ * @param {string | null | undefined} text
+ * @returns {string}
+ */
+export function sanitizeAnalysisText(text) {
+  if (!text || typeof text !== 'string') return '';
+  return text
+    .replace(/^\s*—+\s*/g, '')
+    .replace(/\s*—+\s*$/g, '')
+    .replace(/([:;,.!?])\s*—+\s*/g, '$1 ')
+    .replace(/\s*—+\s*/g, ', ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
